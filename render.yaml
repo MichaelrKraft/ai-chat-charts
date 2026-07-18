@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: ai-chat-charts-api
+    runtime: node
+    rootDir: api
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        value: https://ai-chat-charts.onrender.com,https://aichatcharts.com,https://www.aichatcharts.com
+
+  - type: web
+    name: ai-chat-charts
+    runtime: static
+    rootDir: site
+    buildCommand: ""
+    staticPublishPath: .
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: SAMEORIGIN
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /app.html
