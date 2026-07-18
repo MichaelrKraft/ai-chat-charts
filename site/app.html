@@ -176,6 +176,11 @@ async function handleFile(file) {
     appRoot.style.display = 'block';
     if (typeof window.renderApp === 'function') window.renderApp(msg.analysis);
   };
+  w.onerror = () => {
+    loadingScreen.classList.remove('show');
+    uploadScreen.style.display = 'flex';
+    showError('Something went wrong while analyzing your file. Please try again or use a different export.');
+  };
   w.postMessage({ source, raw: parsed });
 }
 

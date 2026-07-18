@@ -288,7 +288,7 @@ export function buildAnalysis(conversations) {
 // ============================================================================
 // WORKER ENTRYPOINT (no-op outside a real Worker context, e.g. under Vitest)
 // ============================================================================
-if (typeof self !== 'undefined' && typeof importScripts === 'function') {
+if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof document === 'undefined') {
   self.onmessage = async (e) => {
     const { source, raw } = e.data;
     try {
