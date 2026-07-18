@@ -120,3 +120,72 @@ function parseOneClaudeConversation(conv, index) {
     messages
   };
 }
+
+// ============================================================================
+// CLASSIFIER
+// ============================================================================
+export const CATEGORY_RULES = [
+  ['coding', ['bug', 'debug', 'function', 'code', 'error', 'stack trace', 'refactor', 'compile', 'api', 'javascript', 'python', 'react', 'typescript']],
+  ['writing', ['essay', 'edit this', 'improve my writing', 'proofread', 'grammar', 'draft', 'blog post', 'article']],
+  ['learning', ['explain', 'how does', 'what is', 'teach me', 'learn', 'understand', 'concept']],
+  ['business', ['business plan', 'pitch deck', 'revenue', 'startup', 'marketing strategy', 'invoice', 'customer']],
+  ['creative', ['story', 'poem', 'character', 'plot', 'lyrics', 'screenplay', 'fiction']],
+  ['research', ['research', 'summarize this paper', 'literature review', 'citation', 'study shows']],
+  ['life', ['recipe', 'travel', 'trip', 'workout', 'diet', 'relationship advice', 'gift idea']],
+  ['other', []],
+];
+
+export function classifyConversation(conv) {
+  const haystack = ((conv.title || '') + ' ' + conv.messages.filter(m => m.role === 'user').map(m => m.text).join(' ')).toLowerCase();
+  for (const [category, keywords] of CATEGORY_RULES) {
+    for (const kw of keywords) {
+      if (haystack.includes(kw)) return category;
+    }
+  }
+  return 'other';
+}
+
+// ============================================================================
+// FUN STATS
+// ============================================================================
+const POLITE_WORDS = ['please', 'thank you', 'thanks', 'appreciate'];
+const QUESTION_STARTERS = ['why', 'what', 'how', 'when', 'where', 'who', 'can you', 'could you', 'is it', 'does'];
+
+export function computeFunStats(conversations) {
+  const userMessages = [];
+  conversations.forEach(c => c.messages.forEach(m => { if (m.role === 'user') userMessages.push(m); }));
+
+  if (userMessages.length === 0) {
+    return { politenessScore: 0, questionRatio: 0, promptInflation: [] };
+  }
+
+  let politeCount = 0;
+  let questionCount = 0;
+  userMessages.forEach(m => {
+    const lower = m.text.toLowerCase();
+    if (POLITE_WORDS.some(w => lower.includes(w))) politeCount++;
+    const trimmed = lower.trim();
+    if (trimmed.endsWith('?') || QUESTION_STARTERS.some(q => trimmed.startsWith(q))) questionCount++;
+  });
+
+  const monthMap = new Map();
+  userMessages.forEach(m => {
+    if (!m.ts) return;
+    const d = new Date(m.ts);
+    const month = d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
+    if (!monthMap.has(month)) monthMap.set(month, []);
+    monthMap.get(month).push(m.text.length);
+  });
+  const promptInflation = [...monthMap.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, lengths]) => ({
+      month,
+      avgLength: Math.round(lengths.reduce((a, b) => a + b, 0) / lengths.length)
+    }));
+
+  return {
+    politenessScore: politeCount / userMessages.length,
+    questionRatio: questionCount / userMessages.length,
+    promptInflation
+  };
+}
