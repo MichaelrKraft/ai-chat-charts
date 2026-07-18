@@ -1,0 +1,5 @@
+# Override the global home-dir allowlist excludes (~/.gitignore ignores /* globally)
+!/*
+
+node_modules/
+.DS_Store
