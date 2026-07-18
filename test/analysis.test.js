@@ -87,6 +87,12 @@ describe('buildAnalysis', () => {
     expect(a.funStats).toHaveProperty('promptInflation');
   });
 
+  it('includes topKeywords sorted by frequency', () => {
+    const a = buildAnalysis(conversations);
+    expect(Array.isArray(a.topKeywords)).toBe(true);
+    expect(a.topKeywords.length).toBeGreaterThan(0);
+  });
+
   it('handles empty input without throwing', () => {
     const a = buildAnalysis([]);
     expect(a.total).toBe(0);

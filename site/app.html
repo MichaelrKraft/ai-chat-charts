@@ -449,6 +449,48 @@ function buildFunStats(analysis) {
   }
 }
 
+const API_BASE = window.location.hostname === 'localhost' ? 'http://localhost:3010' : 'https://ai-chat-charts-api.onrender.com';
+
+document.getElementById('ai-blurb-btn').addEventListener('click', async () => {
+  const analysis = window.__ANALYSIS__;
+  if (!analysis) return;
+  const btn = document.getElementById('ai-blurb-btn');
+  const textEl = document.getElementById('ai-blurb-text');
+  btn.disabled = true;
+  btn.textContent = 'Thinking...';
+
+  const categoryPct = {};
+  const total = analysis.total || 1;
+  analysis.categories.forEach(([cat, count]) => { categoryPct[cat] = count / total; });
+
+  const hourlyDistribution = Array(24).fill(0);
+  analysis.heatmap.forEach(row => row.forEach((count, hour) => { hourlyDistribution[hour] += count; }));
+
+  try {
+    const res = await fetch(`${API_BASE}/api/archetype-blurb`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        archetype: analysis.archetype.name,
+        topKeywords: analysis.topKeywords,
+        categoryPct,
+        hourlyDistribution,
+        funStats: { politenessScore: analysis.funStats.politenessScore, questionRatio: analysis.funStats.questionRatio }
+      })
+    });
+    if (!res.ok) throw new Error('request failed');
+    const data = await res.json();
+    textEl.textContent = data.blurb;
+    textEl.style.display = 'block';
+    btn.style.display = 'none';
+  } catch (err) {
+    textEl.textContent = 'Could not reach the AI archetype service right now — your local archetype above is still fully accurate.';
+    textEl.style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Get your AI-written archetype';
+  }
+});
+
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);

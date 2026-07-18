@@ -273,6 +273,16 @@ export function buildAnalysis(conversations) {
 
   const funStats = computeFunStats(conversations);
 
+  const keywordCounts = new Map();
+  conversations.forEach(c => c.messages.forEach(m => {
+    if (m.role !== 'user') return;
+    m.text.toLowerCase().split(/\W+/).forEach(word => {
+      if (word.length < 4) return;
+      keywordCounts.set(word, (keywordCounts.get(word) || 0) + 1);
+    });
+  }));
+  const topKeywords = [...keywordCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([w]) => w);
+
   return {
     total,
     categories,
@@ -281,7 +291,8 @@ export function buildAnalysis(conversations) {
     graph: { nodes, links },
     archetype: { name: archetype.name, blurb: archetype.blurb },
     reveal: { firstPrompt, longestConversation, abandonedCount, mostRevisitedTopic },
-    funStats
+    funStats,
+    topKeywords
   };
 }
 
