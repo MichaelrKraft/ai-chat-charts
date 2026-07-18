@@ -64,3 +64,53 @@ function parseOneChatGPTThread(thread, index) {
     messages
   };
 }
+
+export function parseClaudeExport(rawConversations) {
+  const conversations = [];
+  let skipped = 0;
+
+  if (!Array.isArray(rawConversations)) {
+    return { conversations, skipped: 0 };
+  }
+
+  for (let i = 0; i < rawConversations.length; i++) {
+    const conv = rawConversations[i];
+    try {
+      conversations.push(parseOneClaudeConversation(conv, i));
+    } catch (err) {
+      skipped++;
+    }
+  }
+
+  return { conversations, skipped };
+}
+
+function parseOneClaudeConversation(conv, index) {
+  if (!conv || !Array.isArray(conv.chat_messages) || conv.chat_messages.length === 0) {
+    throw new Error('No chat_messages');
+  }
+
+  const messages = [];
+  for (const m of conv.chat_messages) {
+    const role = m.sender === 'human' ? 'user' : m.sender === 'assistant' ? 'assistant' : null;
+    if (!role) continue;
+    const text = (m.text || '').trim();
+    if (!text) continue;
+    const ts = Date.parse(m.created_at) || 0;
+    messages.push({ role, text, ts });
+  }
+
+  if (messages.length === 0) {
+    throw new Error('No usable messages');
+  }
+
+  messages.sort((a, b) => a.ts - b.ts);
+
+  return {
+    id: conv.uuid || ('claude-' + index),
+    title: (conv.name || 'Untitled').trim(),
+    createdAt: Date.parse(conv.created_at) || messages[0].ts,
+    updatedAt: Date.parse(conv.updated_at) || messages[messages.length - 1].ts,
+    messages
+  };
+}
