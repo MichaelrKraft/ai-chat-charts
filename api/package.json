@@ -1,0 +1,19 @@
+{
+  "name": "ai-chat-charts-api",
+  "version": "1.0.0",
+  "description": "Tiny API for AI Chat Charts — opt-in AI-written archetype blurb",
+  "main": "server.js",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "cors": "^2.8.5",
+    "@anthropic-ai/sdk": "^0.32.1"
+  }
+}
