@@ -545,11 +545,6 @@ function drawShareCard(analysis) {
   ctx.font = '800 56px Inter, sans-serif';
   wrapText(ctx, analysis.archetype.name, 64, 230, W - 128, 66);
 
-  const inflation = analysis.funStats.promptInflation;
-  const inflationLabel = inflation.length >= 2
-    ? (Math.round(((inflation[inflation.length - 1].avgLength - inflation[0].avgLength) / (inflation[0].avgLength || 1)) * 100)) + '% prompt growth'
-    : 'n/a';
-
   const stats = [
     { num: analysis.total.toLocaleString(), label: 'conversations' },
     { num: analysis.categories.length.toString(), label: 'topics' },
