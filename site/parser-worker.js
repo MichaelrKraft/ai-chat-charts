@@ -189,3 +189,98 @@ export function computeFunStats(conversations) {
     promptInflation
   };
 }
+
+// ============================================================================
+// ARCHETYPES (fallthrough last)
+// ============================================================================
+export const ARCHETYPES = [
+  { name: 'The 2AM Debugger', blurb: 'Most of your chats happen when the rest of the world is asleep, and most of them start with "why is this broken".', signal: catPct => (catPct.coding || 0) > 0.5 },
+  { name: 'The AI Therapist Client', blurb: 'You come here to think out loud about life, not just code.', signal: catPct => (catPct.life || 0) > 0.4 },
+  { name: 'The Prompt Perfectionist', blurb: 'You rewrite, refine, and rarely settle for the first answer.', signal: catPct => (catPct.writing || 0) > 0.4 },
+  { name: 'The Eternal Student', blurb: 'Every conversation starts with "explain" or "how does" — you treat this like a tutor, not a tool.', signal: catPct => (catPct.learning || 0) > 0.4 },
+  { name: 'The Founder in the Machine', blurb: 'Pitch decks, revenue models, customer emails — you run a business through this chat window.', signal: catPct => (catPct.business || 0) > 0.35 },
+  { name: 'The World-Builder', blurb: 'Stories, characters, plots — you use this as a co-writer, not a search engine.', signal: catPct => (catPct.creative || 0) > 0.35 },
+  { name: 'The Citation Hunter', blurb: 'You come here to dig through papers and summarize what everyone else missed.', signal: catPct => (catPct.research || 0) > 0.35 },
+  { name: 'The Balanced Generalist', blurb: 'No single obsession — you spread your curiosity evenly across everything.', signal: catPct => Object.values(catPct).every(p => p < 0.3) && Object.keys(catPct).length >= 4 },
+  { name: 'The Late-Night Coder', blurb: 'Code is your main use case, and it shows.', signal: catPct => (catPct.coding || 0) > 0.3 },
+  { name: 'The Curious Generalist', blurb: 'You ask about a bit of everything — nothing dominates.', signal: catPct => (catPct.learning || 0) > 0.2 },
+  { name: 'The Practical Assistant User', blurb: 'You mostly come here to get things done, not to explore.', signal: catPct => (catPct.life || 0) > 0.2 || (catPct.business || 0) > 0.2 },
+  { name: 'The Explorer', blurb: 'Your chat history defies easy categorization — that is its own kind of pattern.', signal: () => true }
+];
+
+// ============================================================================
+// FULL ANALYSIS
+// ============================================================================
+export function buildAnalysis(conversations) {
+  const total = conversations.length;
+
+  conversations.forEach(c => { c._category = classifyConversation(c); });
+
+  const catCounts = new Map();
+  conversations.forEach(c => catCounts.set(c._category, (catCounts.get(c._category) || 0) + 1));
+  const categories = [...catCounts.entries()].sort((a, b) => b[1] - a[1]);
+
+  const catPct = {};
+  categories.forEach(([c, n]) => { catPct[c] = total > 0 ? n / total : 0; });
+
+  const timelineMap = new Map();
+  conversations.forEach(c => {
+    if (!c.createdAt) return;
+    const d = new Date(c.createdAt);
+    const month = d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
+    if (!timelineMap.has(month)) timelineMap.set(month, {});
+    const bucket = timelineMap.get(month);
+    bucket[c._category] = (bucket[c._category] || 0) + 1;
+  });
+  const timeline = [...timelineMap.entries()].sort(([a], [b]) => a.localeCompare(b));
+
+  const heatmap = Array.from({ length: 7 }, () => Array(24).fill(0));
+  conversations.forEach(c => c.messages.forEach(m => {
+    if (m.role !== 'user' || !m.ts) return;
+    const d = new Date(m.ts);
+    heatmap[d.getUTCDay()][d.getUTCHours()]++;
+  }));
+
+  const catConvLists = new Map();
+  conversations.forEach(c => {
+    if (!catConvLists.has(c._category)) catConvLists.set(c._category, []);
+    catConvLists.get(c._category).push(c);
+  });
+  const nodes = [];
+  const links = [];
+  catConvLists.forEach((convs, category) => {
+    convs.slice(0, 100).forEach(c => nodes.push({ id: c.id, count: c.messages.length, category, title: c.title }));
+  });
+  catConvLists.forEach((convs, category) => {
+    const ids = convs.slice(0, 60).map(c => c.id);
+    for (let i = 0; i < ids.length - 1; i++) {
+      links.push({ source: ids[i], target: ids[i + 1], category });
+    }
+  });
+
+  const archetype = ARCHETYPES.find(a => a.signal(catPct)) || ARCHETYPES[ARCHETYPES.length - 1];
+
+  const sortedByCreated = [...conversations].filter(c => c.createdAt).sort((a, b) => a.createdAt - b.createdAt);
+  const first = sortedByCreated[0];
+  const firstUserMsg = first ? first.messages.find(m => m.role === 'user') : null;
+  const firstPrompt = firstUserMsg ? { text: firstUserMsg.text, date: new Date(first.createdAt).toISOString().slice(0, 10) } : null;
+
+  const longest = conversations.reduce((best, c) => (!best || c.messages.length > best.messages.length ? c : best), null);
+  const longestConversation = longest ? { title: longest.title, messageCount: longest.messages.length } : null;
+
+  const abandonedCount = conversations.filter(c => c.messages.length === 1).length;
+  const mostRevisitedTopic = categories.length > 0 ? categories[0][0] : null;
+
+  const funStats = computeFunStats(conversations);
+
+  return {
+    total,
+    categories,
+    timeline,
+    heatmap,
+    graph: { nodes, links },
+    archetype: { name: archetype.name, blurb: archetype.blurb },
+    reveal: { firstPrompt, longestConversation, abandonedCount, mostRevisitedTopic },
+    funStats
+  };
+}
