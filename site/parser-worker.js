@@ -284,3 +284,32 @@ export function buildAnalysis(conversations) {
     funStats
   };
 }
+
+// ============================================================================
+// WORKER ENTRYPOINT (no-op outside a real Worker context, e.g. under Vitest)
+// ============================================================================
+if (typeof self !== 'undefined' && typeof importScripts === 'function') {
+  self.onmessage = async (e) => {
+    const { source, raw } = e.data;
+    try {
+      let result;
+      if (source === 'chatgpt') {
+        result = parseChatGPTExport(raw);
+      } else if (source === 'claude') {
+        result = parseClaudeExport(raw);
+      } else {
+        throw new Error('Unknown source: ' + source);
+      }
+
+      if (result.conversations.length === 0) {
+        self.postMessage({ type: 'error', message: 'No conversations found in this file. Is it the right export?' });
+        return;
+      }
+
+      const analysis = buildAnalysis(result.conversations);
+      self.postMessage({ type: 'success', analysis, skipped: result.skipped });
+    } catch (err) {
+      self.postMessage({ type: 'error', message: 'Could not parse this file: ' + (err && err.message ? err.message : 'unknown error') });
+    }
+  };
+}

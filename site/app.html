@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Chat Charts — Your AI conversations, decoded</title>
+<meta name="description" content="Drop your ChatGPT or Claude export and get a data-story of how you actually use AI. Free, private, runs entirely in your browser.">
+<meta property="og:title" content="AI Chat Charts — Your AI conversations, decoded">
+<meta property="og:description" content="Your chats never leave your browser. See your archetype, your 2am debugging habit, and the topics you can't stop asking about.">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0a0a'/%3E%3Cpath d='M10 8h12v18l-6-4-6 4z' fill='%2322d3ee'/%3E%3C/svg%3E">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0a0a;--bg2:#111;--bg3:#1a1a1a;--bg4:#222;--border:#2a2a2a;--text:#e2e8f0;--muted:#64748b;--accent:#22d3ee;--accent2:#8b5cf6;--danger:#f87171;--warn:#fbbf24}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;min-height:100vh}
+a{color:inherit}
+
+#upload-screen{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;background:radial-gradient(circle at 50% 30%,rgba(34,211,238,.08),transparent 60%),var(--bg);padding:40px 20px;overflow-y:auto}
+.up-hero{max-width:720px;text-align:center;margin-top:40px}
+.up-hero h1{font-size:clamp(22px,2.8vw,36px);font-weight:800;line-height:1.15;margin-bottom:16px;background:linear-gradient(135deg,#fff 0%,#22d3ee 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.up-hero p{font-size:15px;color:var(--muted);line-height:1.6;margin-bottom:20px;max-width:580px;margin-left:auto;margin-right:auto}
+#drop-zone{border:2px dashed var(--border);border-radius:20px;padding:24px 40px;background:rgba(255,255,255,.02);cursor:pointer;transition:.2s;max-width:580px;margin:0 auto;position:relative}
+#drop-zone:hover,#drop-zone.drag{border-color:var(--accent);background:rgba(34,211,238,.05);transform:scale(1.01)}
+.dz-icon{font-size:48px;margin-bottom:16px;color:var(--accent)}
+.dz-title{font-size:18px;font-weight:600;margin-bottom:8px}
+.dz-sub{font-size:13px;color:var(--muted);margin-bottom:18px}
+.dz-btn{display:inline-block;background:var(--accent);color:#0a0a0a;font-weight:700;padding:12px 28px;border-radius:10px;font-size:14px;cursor:pointer;border:none}
+.dz-btn:hover{opacity:.9}
+.up-help{margin-top:32px;font-size:13px;color:var(--muted);max-width:580px;text-align:center}
+.up-help summary{cursor:pointer;color:var(--accent);display:inline-block}
+.up-help details[open] summary{margin-bottom:12px}
+.up-help details ol{text-align:left;background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:18px 18px 18px 40px;line-height:1.8}
+.up-privacy{margin-top:24px;font-size:12px;color:var(--muted)}
+.up-privacy strong{color:var(--text)}
+.up-error{margin-top:20px;padding:14px 20px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);border-radius:10px;color:var(--danger);font-size:13px;max-width:580px;display:none}
+.up-error.show{display:block}
+.up-error a{color:var(--accent);text-decoration:underline}
+
+#loading-screen{position:fixed;inset:0;z-index:999;display:none;flex-direction:column;align-items:center;justify-content:center;background:var(--bg)}
+#loading-screen.show{display:flex}
+.spinner{width:48px;height:48px;border:3px solid var(--bg3);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite;margin-bottom:24px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-text{font-size:14px;color:var(--muted);font-weight:500;letter-spacing:.05em;text-transform:uppercase}
+.loading-skipped{font-size:12px;color:var(--warn);margin-top:8px}
+
+#app-root{display:none}
+</style>
+</head>
+<body>
+
+<div id="upload-screen">
+  <div class="up-hero">
+    <h1>Your AI conversations, decoded</h1>
+    <p>Drop your ChatGPT or Claude export and see your archetype, when you actually talk to AI, and the topics you can't stop asking about.</p>
+  </div>
+  <div id="drop-zone">
+    <div class="dz-icon">&#8593;</div>
+    <div class="dz-title">Drop your export here</div>
+    <div class="dz-sub">ChatGPT: <code>conversations.json</code> or the full export ZIP &middot; Claude: export JSON</div>
+    <label class="dz-btn">Choose file<input id="file-input" type="file" accept=".json,.zip" style="display:none"></label>
+  </div>
+  <div id="up-error" class="up-error"></div>
+  <div class="up-help">
+    <details>
+      <summary>How do I export my chats?</summary>
+      <ol>
+        <li><strong>ChatGPT:</strong> Settings &rarr; Data controls &rarr; Export data. You'll get an email with a ZIP — drop the ZIP or the <code>conversations.json</code> inside it here.</li>
+        <li><strong>Claude:</strong> Settings &rarr; Account &rarr; Export data. Drop the downloaded JSON file here.</li>
+      </ol>
+    </details>
+    <div class="up-privacy"><strong>Your chats never leave your browser.</strong> Parsing and analysis happen entirely on your device. Nothing is uploaded unless you explicitly click "Get your AI-written archetype," which sends only anonymous aggregate stats — never your messages.</div>
+  </div>
+</div>
+
+<div id="loading-screen">
+  <div class="spinner"></div>
+  <div class="loading-text">Analyzing your conversations&hellip;</div>
+  <div id="loading-skipped" class="loading-skipped"></div>
+</div>
+
+<div id="app-root">
+  <!-- Populated in Task 6 -->
+</div>
+
+<script>
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const upError = document.getElementById('up-error');
+const uploadScreen = document.getElementById('upload-screen');
+const loadingScreen = document.getElementById('loading-screen');
+const loadingSkipped = document.getElementById('loading-skipped');
+const appRoot = document.getElementById('app-root');
+
+let worker = null;
+function getWorker() {
+  if (!worker) worker = new Worker('parser-worker.js', { type: 'module' });
+  return worker;
+}
+
+function showError(msg) {
+  upError.textContent = msg;
+  upError.classList.add('show');
+}
+function clearError() {
+  upError.classList.remove('show');
+}
+
+function detectSource(parsed) {
+  if (Array.isArray(parsed) && parsed.length > 0 && parsed[0] && typeof parsed[0].mapping === 'object') return 'chatgpt';
+  if (Array.isArray(parsed) && parsed.length > 0 && parsed[0] && Array.isArray(parsed[0].chat_messages)) return 'claude';
+  return null;
+}
+
+function looksLikeBookmarksFile(text) {
+  return /<!DOCTYPE NETSCAPE-Bookmark-file-1>/i.test(text) || /<DL><p>/i.test(text);
+}
+
+async function handleFile(file) {
+  clearError();
+  const name = file.name.toLowerCase();
+
+  if (name.endsWith('.html') || name.endsWith('.htm')) {
+    const text = await file.text();
+    if (looksLikeBookmarksFile(text)) {
+      showError('This looks like a bookmarks file, not a chat export. Try bookmarkcharts.com instead.');
+      return;
+    }
+    showError('Unsupported file type. Please drop a ChatGPT or Claude JSON export.');
+    return;
+  }
+
+  let jsonText;
+  if (name.endsWith('.zip')) {
+    showError('ZIP support is coming soon — please unzip the export and drop conversations.json directly.');
+    return;
+  } else if (name.endsWith('.json')) {
+    jsonText = await file.text();
+  } else {
+    showError('Unsupported file type. Please drop a .json export from ChatGPT or Claude.');
+    return;
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch (err) {
+    showError('This file is not valid JSON. Please re-export and try again.');
+    return;
+  }
+
+  const source = detectSource(parsed);
+  if (!source) {
+    showError('This does not look like a ChatGPT or Claude export. Please check the file and try again.');
+    return;
+  }
+
+  uploadScreen.style.display = 'none';
+  loadingScreen.classList.add('show');
+
+  const w = getWorker();
+  w.onmessage = (e) => {
+    const msg = e.data;
+    if (msg.type === 'error') {
+      loadingScreen.classList.remove('show');
+      uploadScreen.style.display = 'flex';
+      showError(msg.message);
+      return;
+    }
+    if (msg.skipped > 0) {
+      loadingSkipped.textContent = msg.skipped + ' conversation(s) skipped (could not be parsed)';
+    }
+    window.__ANALYSIS__ = msg.analysis;
+    loadingScreen.classList.remove('show');
+    appRoot.style.display = 'block';
+    if (typeof window.renderApp === 'function') window.renderApp(msg.analysis);
+  };
+  w.postMessage({ source, raw: parsed });
+}
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) handleFile(fileInput.files[0]);
+});
+</script>
+
+</body>
+</html>
