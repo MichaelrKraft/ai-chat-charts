@@ -448,6 +448,107 @@ function buildFunStats(analysis) {
     document.getElementById('fs-inflation').textContent = 'n/a';
   }
 }
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+  const words = text.split(' ');
+  let line = '', cursorY = y;
+  for (let n = 0; n < words.length; n++) {
+    const test = line + words[n] + ' ';
+    if (ctx.measureText(test).width > maxWidth && n > 0) {
+      ctx.fillText(line, x, cursorY);
+      line = words[n] + ' ';
+      cursorY += lineHeight;
+    } else {
+      line = test;
+    }
+  }
+  ctx.fillText(line, x, cursorY);
+}
+
+function drawShareCard(analysis) {
+  if (!analysis) return;
+  const canvas = document.getElementById('share-card-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = 1200, H = 630;
+
+  const grad = ctx.createLinearGradient(0, 0, W, H);
+  grad.addColorStop(0, '#0a0a0a'); grad.addColorStop(1, '#111');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+
+  const glow = ctx.createRadialGradient(W * .8, H * .2, 0, W * .8, H * .2, 500);
+  glow.addColorStop(0, 'rgba(34,211,238,.25)'); glow.addColorStop(1, 'rgba(34,211,238,0)');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = '#64748b';
+  ctx.font = '700 16px Inter, sans-serif';
+  ctx.fillText('AI CHAT CHARTS', 64, 80);
+
+  ctx.fillStyle = 'rgba(34,211,238,.15)';
+  roundRect(ctx, 64, 110, 180, 36, 18); ctx.fill();
+  ctx.fillStyle = '#22d3ee';
+  ctx.font = '700 12px Inter, sans-serif';
+  ctx.fillText('MY ARCHETYPE', 84, 133);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 56px Inter, sans-serif';
+  wrapText(ctx, analysis.archetype.name, 64, 230, W - 128, 66);
+
+  const inflation = analysis.funStats.promptInflation;
+  const inflationLabel = inflation.length >= 2
+    ? (Math.round(((inflation[inflation.length - 1].avgLength - inflation[0].avgLength) / (inflation[0].avgLength || 1)) * 100)) + '% prompt growth'
+    : 'n/a';
+
+  const stats = [
+    { num: analysis.total.toLocaleString(), label: 'conversations' },
+    { num: analysis.categories.length.toString(), label: 'topics' },
+    { num: Math.round(analysis.funStats.politenessScore * 100) + '%', label: 'say please/thanks' }
+  ];
+  stats.forEach((s, idx) => {
+    const x = 64 + idx * 370;
+    ctx.fillStyle = '#22d3ee';
+    ctx.font = '800 54px Inter, sans-serif';
+    ctx.fillText(s.num, x, 420);
+    ctx.fillStyle = '#64748b';
+    ctx.font = '500 15px Inter, sans-serif';
+    ctx.fillText(s.label, x, 450);
+  });
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '500 20px Inter, sans-serif';
+  ctx.fillText('Get your own at', 64, H - 80);
+  ctx.fillStyle = '#22d3ee';
+  ctx.font = '700 22px Inter, sans-serif';
+  ctx.fillText('aichatcharts.com', 64, H - 50);
+
+  ctx.fillStyle = 'rgba(255,255,255,.03)';
+  ctx.strokeStyle = 'rgba(34,211,238,.3)';
+  ctx.lineWidth = 1;
+  roundRect(ctx, W - 330, H - 120, 266, 76, 12); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#64748b';
+  ctx.font = '500 12px Inter, sans-serif';
+  ctx.fillText('Your chats never', W - 310, H - 86);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 18px Inter, sans-serif';
+  ctx.fillText('leave your browser', W - 310, H - 60);
+}
+
+document.getElementById('download-share-btn').addEventListener('click', () => {
+  const canvas = document.getElementById('share-card-canvas');
+  const link = document.createElement('a');
+  link.download = 'ai-chat-charts.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+});
 </script>
 
 </body>
