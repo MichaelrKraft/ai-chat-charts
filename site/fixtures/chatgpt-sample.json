@@ -1,0 +1,58 @@
+[
+  {
+    "title": "Debugging a race condition",
+    "create_time": 1706000000,
+    "update_time": 1706003600,
+    "mapping": {
+      "root": { "id": "root", "message": null, "parent": null, "children": ["m1"] },
+      "m1": {
+        "id": "m1",
+        "message": {
+          "author": { "role": "user" },
+          "content": { "content_type": "text", "parts": ["Why is my async function racing?"] },
+          "create_time": 1706000000
+        },
+        "parent": "root",
+        "children": ["m2"]
+      },
+      "m2": {
+        "id": "m2",
+        "message": {
+          "author": { "role": "assistant" },
+          "content": { "content_type": "text", "parts": ["Because two promises resolve out of order..."] },
+          "create_time": 1706000050
+        },
+        "parent": "m1",
+        "children": []
+      }
+    }
+  },
+  {
+    "title": "Recipe for sourdough",
+    "create_time": 1706100000,
+    "update_time": 1706100900,
+    "mapping": {
+      "root": { "id": "root", "message": null, "parent": null, "children": ["n1"] },
+      "n1": {
+        "id": "n1",
+        "message": {
+          "author": { "role": "user" },
+          "content": { "content_type": "text", "parts": ["Please give me a sourdough recipe, thank you!"] },
+          "create_time": 1706100000
+        },
+        "parent": "root",
+        "children": ["n2"]
+      },
+      "n2": {
+        "id": "n2",
+        "message": {
+          "author": { "role": "assistant" },
+          "content": { "content_type": "text", "parts": ["Here's a simple sourdough recipe..."] },
+          "create_time": 1706100050
+        },
+        "parent": "n1",
+        "children": []
+      }
+    }
+  }
+]
