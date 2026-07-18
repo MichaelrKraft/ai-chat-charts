@@ -80,6 +80,54 @@ describe('parseClaudeExport', () => {
     expect(skipped).toBe(1);
     expect(conversations).toHaveLength(2);
   });
+
+  it('handles unparseable dates and skips unrecognized senders', () => {
+    const raw = [
+      {
+        uuid: 'test-edge-case',
+        name: 'Edge Case Conversation',
+        created_at: 'not-a-date',
+        updated_at: '2024-02-01T11:00:00Z',
+        chat_messages: [
+          {
+            sender: 'human',
+            text: 'Hello with bad date',
+            created_at: 'not-a-date'
+          },
+          {
+            sender: 'system',
+            text: 'This should be skipped',
+            created_at: '2024-02-01T10:30:00Z'
+          },
+          {
+            sender: 'assistant',
+            text: 'Response after system message',
+            created_at: '2024-02-01T10:45:00Z'
+          }
+        ]
+      }
+    ];
+
+    const { conversations, skipped } = parseClaudeExport(raw);
+
+    expect(skipped).toBe(0);
+    expect(conversations).toHaveLength(1);
+
+    const conv = conversations[0];
+    expect(conv.messages).toHaveLength(2);
+    expect(conv.messages[0]).toEqual({
+      role: 'user',
+      text: 'Hello with bad date',
+      ts: 0
+    });
+    expect(conv.messages[1]).toEqual({
+      role: 'assistant',
+      text: 'Response after system message',
+      ts: Date.parse('2024-02-01T10:45:00Z')
+    });
+    expect(conv.createdAt).toBe(0);
+    expect(conv.updatedAt).toBe(Date.parse('2024-02-01T11:00:00Z'));
+  });
 });
 
 describe('parseChatGPTExport (stress)', () => {

@@ -96,7 +96,8 @@ function parseOneClaudeConversation(conv, index) {
     if (!role) continue;
     const text = (m.text || '').trim();
     if (!text) continue;
-    const ts = Date.parse(m.created_at) || 0;
+    const parsedTs = Date.parse(m.created_at);
+    const ts = Number.isNaN(parsedTs) ? 0 : parsedTs;
     messages.push({ role, text, ts });
   }
 
@@ -106,11 +107,16 @@ function parseOneClaudeConversation(conv, index) {
 
   messages.sort((a, b) => a.ts - b.ts);
 
+  const parsedCreatedAt = Date.parse(conv.created_at);
+  const createdAt = Number.isNaN(parsedCreatedAt) ? messages[0].ts : parsedCreatedAt;
+  const parsedUpdatedAt = Date.parse(conv.updated_at);
+  const updatedAt = Number.isNaN(parsedUpdatedAt) ? messages[messages.length - 1].ts : parsedUpdatedAt;
+
   return {
     id: conv.uuid || ('claude-' + index),
     title: (conv.name || 'Untitled').trim(),
-    createdAt: Date.parse(conv.created_at) || messages[0].ts,
-    updatedAt: Date.parse(conv.updated_at) || messages[messages.length - 1].ts,
+    createdAt,
+    updatedAt,
     messages
   };
 }
